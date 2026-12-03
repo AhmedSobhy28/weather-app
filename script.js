@@ -257,6 +257,7 @@ unitToggle.addEventListener('click', (e) => {
     unit = btn.dataset.unit;
     localStorage.setItem('weather-unit', unit);
     setUnitButtons();
+renderRecent();
     if (lastData) {
         renderCurrent(lastData, lastPlaceName);
         renderChart(lastData.hourly);
@@ -283,10 +284,10 @@ async function loadWeather(lat, lon, placeName) {
 
     try {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
-            + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day`
+            + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,pressure_msl,weather_code,is_day`
             + `&hourly=temperature_2m,relative_humidity_2m`
-            + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max`
-            + `&timezone=auto`;
+            + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max`
+            + `&forecast_days=8&timezone=auto`;
         const res = await fetch(url);
         if (!res.ok) throw new Error('bad response');
         const data = await res.json();
@@ -294,6 +295,7 @@ async function loadWeather(lat, lon, placeName) {
         lastData = data;
         lastPlaceName = placeName;
         localStorage.setItem('weather-last-place', JSON.stringify({ lat, lon, name: placeName }));
+        if (placeName !== 'Your location') rememberPlace({ lat, lon, name: placeName });
 
         renderCurrent(data, placeName);
         renderChart(data.hourly);
@@ -321,9 +323,13 @@ function renderCurrent(data, placeName) {
     setSkyMood(current.weather_code, current.is_day);
 
     document.getElementById('city-name').textContent = placeName;
-    document.getElementById('date-time').textContent = new Date().toLocaleDateString('en-US', {
+    const now = new Date();
+    document.getElementById('date-time').textContent = now.toLocaleDateString('en-US', {
         weekday: 'long', month: 'long', day: 'numeric',
-    });
+    }) + ' \u00b7 updated ' + now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const rain = daily.precipitation_probability_max ? daily.precipitation_probability_max[0] : null;
+    document.getElementById('current-rain').textContent = rain == null ? '\u2014' : `${Math.round(rain)}%`;
+    document.getElementById('current-pressure').textContent = current.pressure_msl == null ? '\u2014' : `${Math.round(current.pressure_msl)} hPa`;
     document.getElementById('current-temp').textContent = cToDisplay(current.temperature_2m);
     document.getElementById('feels-like-temp').textContent = cToDisplay(current.apparent_temperature);
     document.getElementById('weather-desc').textContent = info.desc;
@@ -429,6 +435,42 @@ function renderChart(hourly) {
                 y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, ticks: { color: '#7FD9FF' } },
             },
         },
+    });
+}
+
+// ==================================================================
+// Recent places (kept only in this browser)
+// ==================================================================
+
+const RECENT_KEY = 'weather-recent-places';
+
+function readRecent() {
+    try {
+        const list = JSON.parse(localStorage.getItem(RECENT_KEY));
+        return Array.isArray(list) ? list.filter((p) => p && typeof p.lat === 'number' && typeof p.lon === 'number' && typeof p.name === 'string') : [];
+    } catch { return []; }
+}
+
+function rememberPlace(place) {
+    const list = readRecent().filter((p) => p.name !== place.name);
+    list.unshift(place);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 5)));
+    renderRecent();
+}
+
+function renderRecent() {
+    const box = document.getElementById('recent-places');
+    if (!box) return;
+    const list = readRecent();
+    box.innerHTML = '';
+    box.style.display = list.length ? 'flex' : 'none';
+    list.forEach((p) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip';
+        b.textContent = p.name;
+        b.addEventListener('click', () => loadWeather(p.lat, p.lon, p.name));
+        box.appendChild(b);
     });
 }
 
