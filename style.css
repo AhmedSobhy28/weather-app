@@ -40,6 +40,10 @@ body.sky-cloudy      { --mood-a:#7C8CA6; --mood-b:#A9B7C9; --mood-c:#4E5A72; --g
 body.sky-fog         { --mood-a:#9FB0AD; --mood-b:#C8D6D2; --mood-c:#6E7D7A; --glow:190,215,205; }
 body.sky-rain        { --mood-a:#0E3A5F; --mood-b:#136887; --mood-c:#0A2440; --glow:56,189,224; }
 body.sky-snow        { --mood-a:#7FB7D9; --mood-b:#D9EEF9; --mood-c:#5A8FB0; --glow:180,225,245; }
+body.sky-cloudy-night { --mood-a:#1E2547; --mood-b:#3A3D6B; --mood-c:#0E1230; --glow:140,150,230; }
+body.sky-fog-night    { --mood-a:#20303A; --mood-b:#3B5059; --mood-c:#121C24; --glow:130,170,175; }
+body.sky-rain-night   { --mood-a:#08203A; --mood-b:#0B3A55; --mood-c:#050F22; --glow:40,150,200; }
+body.sky-snow-night   { --mood-a:#2A3F66; --mood-b:#5B7BA8; --mood-c:#16233F; --glow:150,190,230; }
 body.sky-storm       { --mood-a:#1B0E33; --mood-b:#4A1670; --mood-c:#0A0616; --glow:196,110,255; }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
