@@ -12,7 +12,8 @@ A small weather dashboard in plain HTML, CSS and JavaScript. Search a city or us
 
 - City search and "use my location" (the browser asks for permission).
 - Current temperature, feels-like, humidity, wind, pressure, UV index, chance of rain today, sunrise and sunset.
-- 24-hour chart of temperature and humidity (Chart.js).
+- Hour by hour strip for the next 24 hours (icon, temperature and chance of rain per hour), scrollable sideways on phones.
+- 24-hour chart of temperature and humidity (Chart.js), starting from the current hour of the searched place.
 - 7-day outlook with highs and lows.
 - Switch between °C and °F.
 - Animated sky that changes with the weather code and day or night.
