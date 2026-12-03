@@ -371,3 +371,21 @@ body {
     transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease);
 }
 .foot a:hover { background: rgba(var(--glow), 0.18); border-color: rgba(var(--glow), 0.5); }
+
+/* ---------- recent places ---------- */
+.recent { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: -0.75rem 0 1.5rem; }
+.recent .chip {
+    font-family: var(--font-body); font-size: 0.8rem; font-weight: 600; color: var(--ink);
+    background: rgba(255, 255, 255, 0.1); border: 1px solid var(--glass-border);
+    border-radius: 999px; padding: 0.4rem 0.9rem; cursor: pointer;
+    transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.recent .chip:hover { background: rgba(var(--glow), 0.18); border-color: rgba(var(--glow), 0.5); }
+
+/* ---------- small screens: keep the search row inside the card ---------- */
+.searchbar input { min-width: 0; }
+@media (max-width: 560px) {
+    .masthead { padding: 1rem; }
+    .searchbar { flex: 1 1 100%; max-width: none; min-width: 0; }
+    .masthead-controls { margin-left: auto; }
+}
