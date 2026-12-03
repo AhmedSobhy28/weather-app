@@ -210,10 +210,13 @@ function drawFrame(t) {
             p.sway += 0.02;
             p.x += Math.sin(p.sway) * 0.6;
             if (p.y > H) { p.y = -4; p.x = rand(0, W); }
-            ctx2d.fillStyle = `rgba(255,255,255,${p.alpha})`;
+            ctx2d.shadowColor = 'rgba(150,215,255,0.9)';
+            ctx2d.shadowBlur = 6;
+            ctx2d.fillStyle = `rgba(205,235,255,${p.alpha})`;
             ctx2d.beginPath();
             ctx2d.arc(p.x, p.y, p.r, 0, Math.PI * 2);
             ctx2d.fill();
+            ctx2d.shadowBlur = 0;
         }
     }
 
