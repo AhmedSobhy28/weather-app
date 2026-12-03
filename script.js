@@ -47,6 +47,9 @@ const weatherCodes = {
     96: { desc: 'Thunderstorm, hail',   icon: 'fa-bolt',                sky: 'storm' },
     99: { desc: 'Severe thunderstorm, hail', icon: 'fa-bolt',           sky: 'storm' },
 };
+// Night versions of the icons for clear and partly cloudy skies
+const nightIcons = { 'fa-sun': 'fa-moon', 'fa-cloud-sun': 'fa-cloud-moon', 'fa-cloud-sun-rain': 'fa-cloud-moon-rain' };
+const iconFor = (info, isDay) => (isDay === 0 ? (nightIcons[info.icon] || info.icon) : info.icon);
 const getWeatherInfo = (code) => weatherCodes[code] || { desc: 'Unknown', icon: 'fa-question', sky: 'cloudy' };
 
 const cToDisplay = (c) => (unit === 'f' ? Math.round(c * 9 / 5 + 32) : Math.round(c));
@@ -298,7 +301,7 @@ async function loadWeather(lat, lon, placeName) {
     try {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
             + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,pressure_msl,weather_code,is_day`
-            + `&hourly=temperature_2m,relative_humidity_2m,weather_code,precipitation_probability,is_day`
+            + `&hourly=temperature_2m,relative_humidity_2m,weather_code,precipitation_probability,uv_index,is_day`
             + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max`
             + `&forecast_days=8&timezone=auto`;
         const res = await fetch(url);
@@ -341,16 +344,17 @@ function renderCurrent(data, placeName) {
     document.getElementById('date-time').textContent = now.toLocaleDateString('en-US', {
         weekday: 'long', month: 'long', day: 'numeric',
     }) + ' \u00b7 updated ' + now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    const rain = daily.precipitation_probability_max ? daily.precipitation_probability_max[0] : null;
+    const hi = hourStart(data);
+    const rain = data.hourly.precipitation_probability ? data.hourly.precipitation_probability[hi] : null;
     document.getElementById('current-rain').textContent = rain == null ? '\u2014' : `${Math.round(rain)}%`;
     document.getElementById('current-pressure').textContent = current.pressure_msl == null ? '\u2014' : `${Math.round(current.pressure_msl)} hPa`;
     document.getElementById('current-temp').textContent = cToDisplay(current.temperature_2m);
     document.getElementById('feels-like-temp').textContent = cToDisplay(current.apparent_temperature);
     document.getElementById('weather-desc').textContent = info.desc;
-    document.getElementById('current-icon').className = `fas ${info.icon} weather-icon`;
+    document.getElementById('current-icon').className = `fas ${iconFor(info, current.is_day)} weather-icon`;
     document.getElementById('current-humidity').textContent = `${current.relative_humidity_2m}%`;
     document.getElementById('current-wind').textContent = kmhToDisplay(current.wind_speed_10m);
-    document.getElementById('current-uv').textContent = uvLabel(daily.uv_index_max ? daily.uv_index_max[0] : null);
+    document.getElementById('current-uv').textContent = uvLabel(data.hourly.uv_index ? data.hourly.uv_index[hi] : null);
     document.getElementById('current-sunrise').textContent = formatClock(daily.sunrise ? daily.sunrise[0] : null);
     document.getElementById('current-sunset').textContent = formatClock(daily.sunset ? daily.sunset[0] : null);
 
@@ -404,13 +408,13 @@ function renderHourly(hourly, start) {
     const end = Math.min(start + 24, hourly.time.length);
     for (let i = start; i < end; i++) {
         const info = getWeatherInfo(hourly.weather_code[i]);
-        const night = hourly.is_day && hourly.is_day[i] === 0 && (hourly.weather_code[i] <= 1);
+        const icon = iconFor(info, hourly.is_day ? hourly.is_day[i] : 1);
         const rain = hourly.precipitation_probability ? hourly.precipitation_probability[i] : null;
         const cell = document.createElement('div');
         cell.className = 'hour';
         cell.innerHTML = `
             <span class="h-time">${i === start ? 'Now' : hourLabel(hourly.time[i])}</span>
-            <i class="fas ${night ? 'fa-moon' : info.icon}" title="${info.desc}"></i>
+            <i class="fas ${icon}" title="${info.desc}"></i>
             <strong class="h-temp">${cToDisplay(hourly.temperature_2m[i])}\u00b0</strong>
             <span class="h-rain">${rain == null ? '' : `<i class="fas fa-droplet"></i> ${Math.round(rain)}%`}</span>
         `;
