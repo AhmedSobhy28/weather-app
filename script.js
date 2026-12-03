@@ -33,7 +33,19 @@ const weatherCodes = {
     71: { desc: 'Light snow',           icon: 'fa-snowflake',           sky: 'snow' },
     73: { desc: 'Snow',                 icon: 'fa-snowflake',           sky: 'snow' },
     75: { desc: 'Heavy snow',           icon: 'fa-snowflake',           sky: 'snow' },
+    56: { desc: 'Freezing drizzle',     icon: 'fa-cloud-rain',          sky: 'rain' },
+    57: { desc: 'Freezing drizzle',     icon: 'fa-cloud-rain',          sky: 'rain' },
+    66: { desc: 'Freezing rain',        icon: 'fa-cloud-showers-heavy', sky: 'rain' },
+    67: { desc: 'Freezing rain',        icon: 'fa-cloud-showers-heavy', sky: 'rain' },
+    77: { desc: 'Snow grains',          icon: 'fa-snowflake',           sky: 'snow' },
+    80: { desc: 'Light rain showers',   icon: 'fa-cloud-sun-rain',      sky: 'rain' },
+    81: { desc: 'Rain showers',         icon: 'fa-cloud-sun-rain',      sky: 'rain' },
+    82: { desc: 'Heavy rain showers',   icon: 'fa-cloud-showers-heavy', sky: 'rain' },
+    85: { desc: 'Snow showers',         icon: 'fa-snowflake',           sky: 'snow' },
+    86: { desc: 'Heavy snow showers',   icon: 'fa-snowflake',           sky: 'snow' },
     95: { desc: 'Thunderstorm',         icon: 'fa-bolt',                sky: 'storm' },
+    96: { desc: 'Thunderstorm, hail',   icon: 'fa-bolt',                sky: 'storm' },
+    99: { desc: 'Severe thunderstorm, hail', icon: 'fa-bolt',           sky: 'storm' },
 };
 const getWeatherInfo = (code) => weatherCodes[code] || { desc: 'Unknown', icon: 'fa-question', sky: 'cloudy' };
 
@@ -260,7 +272,8 @@ unitToggle.addEventListener('click', (e) => {
 renderRecent();
     if (lastData) {
         renderCurrent(lastData, lastPlaceName);
-        renderChart(lastData.hourly);
+        renderChart(lastData.hourly, hourStart(lastData));
+        renderHourly(lastData.hourly, hourStart(lastData));
         renderForecast(lastData.daily);
     }
 });
@@ -285,7 +298,7 @@ async function loadWeather(lat, lon, placeName) {
     try {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
             + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,pressure_msl,weather_code,is_day`
-            + `&hourly=temperature_2m,relative_humidity_2m`
+            + `&hourly=temperature_2m,relative_humidity_2m,weather_code,precipitation_probability,is_day`
             + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max`
             + `&forecast_days=8&timezone=auto`;
         const res = await fetch(url);
@@ -298,7 +311,8 @@ async function loadWeather(lat, lon, placeName) {
         if (placeName !== 'Your location') rememberPlace({ lat, lon, name: placeName });
 
         renderCurrent(data, placeName);
-        renderChart(data.hourly);
+        renderChart(data.hourly, hourStart(data));
+        renderHourly(data.hourly, hourStart(data));
         renderForecast(data.daily);
 
         loader.style.display = 'none';
@@ -370,15 +384,46 @@ function renderForecast(daily) {
     }
 }
 
-function renderChart(hourly) {
+// Index of the current hour in the hourly arrays (the API returns local
+// times for the searched place because of timezone=auto).
+function hourStart(data) {
+    const now = data.current && data.current.time ? `${data.current.time.slice(0, 13)}:00` : '';
+    const i = data.hourly.time.indexOf(now);
+    return i < 0 ? 0 : i;
+}
+
+function hourLabel(iso) {
+    const h = Number(iso.slice(11, 13));
+    return `${h.toString().padStart(2, '0')}:00`;
+}
+
+function renderHourly(hourly, start) {
+    const strip = document.getElementById('hourly-strip');
+    if (!strip) return;
+    strip.innerHTML = '';
+    const end = Math.min(start + 24, hourly.time.length);
+    for (let i = start; i < end; i++) {
+        const info = getWeatherInfo(hourly.weather_code[i]);
+        const night = hourly.is_day && hourly.is_day[i] === 0 && (hourly.weather_code[i] <= 1);
+        const rain = hourly.precipitation_probability ? hourly.precipitation_probability[i] : null;
+        const cell = document.createElement('div');
+        cell.className = 'hour';
+        cell.innerHTML = `
+            <span class="h-time">${i === start ? 'Now' : hourLabel(hourly.time[i])}</span>
+            <i class="fas ${night ? 'fa-moon' : info.icon}" title="${info.desc}"></i>
+            <strong class="h-temp">${cToDisplay(hourly.temperature_2m[i])}\u00b0</strong>
+            <span class="h-rain">${rain == null ? '' : `<i class="fas fa-droplet"></i> ${Math.round(rain)}%`}</span>
+        `;
+        strip.appendChild(cell);
+    }
+}
+
+function renderChart(hourly, start = 0) {
     const canvasCtx = document.getElementById('hourlyChart').getContext('2d');
 
-    const labels = hourly.time.slice(0, 24).map((t) => {
-        const d = new Date(t);
-        return `${d.getHours().toString().padStart(2, '0')}:00`;
-    });
-    const temps = hourly.temperature_2m.slice(0, 24).map(cToDisplay);
-    const humidity = hourly.relative_humidity_2m.slice(0, 24);
+    const labels = hourly.time.slice(start, start + 24).map(hourLabel);
+    const temps = hourly.temperature_2m.slice(start, start + 24).map(cToDisplay);
+    const humidity = hourly.relative_humidity_2m.slice(start, start + 24);
     const tempLabel = `Temperature (°${unit.toUpperCase()})`;
 
     if (hourlyChart) hourlyChart.destroy();
