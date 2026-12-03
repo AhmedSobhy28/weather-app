@@ -97,7 +97,9 @@ resizeCanvas();
 
 function rand(min, max) { return Math.random() * (max - min) + min; }
 
-function buildParticles(mood) {
+function buildParticles(fullMood) {
+    const night = fullMood.endsWith('-night') && fullMood !== 'clear-night';
+    const mood = night ? fullMood.replace('-night', '') : fullMood;
     particles = [];
     const density = Math.min(W, 1400) / 1400;
 
@@ -129,6 +131,13 @@ function buildParticles(mood) {
                 type: 'mist', x: rand(0, W), y: rand(H * 0.2, H),
                 r: rand(160, 320), speed: rand(3, 8), alpha: rand(0.12, 0.22),
             });
+        }
+    }
+
+    if (night && mood !== 'rain') {
+        // subtle stars behind the clouds (rain stays overcast)
+        for (let i = 0; i < Math.floor(55 * density); i++) {
+            particles.unshift({ type: 'star', x: rand(0, W), y: rand(0, H * 0.55), r: rand(0.5, 1.4), twinkle: rand(0, Math.PI * 2), alpha: rand(0.25, 0.7) });
         }
     }
 
@@ -242,7 +251,9 @@ function flashLightning() {
 
 function setSkyMood(code, isDay) {
     const info = getWeatherInfo(code);
-    const mood = info.sky === 'clear' ? (isDay ? 'clear-day' : 'clear-night') : info.sky;
+    let mood = info.sky === 'clear' ? (isDay ? 'clear-day' : 'clear-night') : info.sky;
+    // Cloudy, fog, rain and snow get a darker night version (storm is already dark)
+    if (isDay === 0 && ['cloudy', 'fog', 'rain', 'snow'].includes(mood)) mood += '-night';
     if (mood === currentMood) return;
     currentMood = mood;
 
