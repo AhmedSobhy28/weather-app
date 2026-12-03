@@ -389,3 +389,22 @@ body {
     .searchbar { flex: 1 1 100%; max-width: none; min-width: 0; }
     .masthead-controls { margin-left: auto; }
 }
+
+/* ---------- hour by hour ---------- */
+.hourly-strip {
+    display: flex; gap: 0; overflow-x: auto; padding: 0.5rem 0.5rem 0.9rem;
+    scroll-snap-type: x proximity; scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+.hour {
+    flex: 0 0 auto; min-width: 4.4rem; padding: 0.75rem 0.4rem; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    border-right: 1px solid var(--glass-border); scroll-snap-align: start;
+}
+.hour:last-child { border-right: none; }
+.hour:first-child { background: rgba(255, 255, 255, 0.07); border-radius: 12px; }
+.hour .h-time { font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); }
+.hour > i { font-size: 1.3rem; color: rgb(var(--glow)); }
+.hour .h-temp { font-family: var(--font-display); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.hour .h-rain { font-size: 0.7rem; color: var(--ink-faint); min-height: 1em; }
+.hour .h-rain i { color: #7FD9FF; font-size: 0.65rem; }
