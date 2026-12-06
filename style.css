@@ -194,7 +194,6 @@ body {
     border-radius: 18px;
 }
 .alert i { color: rgb(var(--glow)); }
-.alert strong { color: var(--ink); }
 
 .loader {
     display: none;
