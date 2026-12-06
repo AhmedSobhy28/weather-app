@@ -307,9 +307,25 @@ function getPosition() {
     });
 }
 
-// Coordinates on their own are not a place name. If the lookup fails the
-// coordinates are shown as they are, rather than a label that names nothing.
-async function placeFromCoords(lat, lon) {
+// Open-Meteo has no reverse lookup. Nominatim answers with the village itself
+// where one exists, which the nearest-town services miss; BigDataCloud is the
+// second try because it answers when Nominatim is rate limited.
+async function nominatimPlace(lat, lon) {
+    try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1&accept-language=en`);
+        if (!res.ok) throw new Error('bad response');
+        const data = await res.json();
+        const a = data.address || {};
+        // the village before the district town, but a city before its neighbourhood
+        const name = a.village || a.hamlet || a.town || a.city || a.suburb || a.neighbourhood || a.municipality;
+        if (!name) throw new Error('no name');
+        return a.country ? `${name}, ${a.country}` : name;
+    } catch {
+        return '';
+    }
+}
+
+async function bigDataCloudPlace(lat, lon) {
     try {
         const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
         if (!res.ok) throw new Error('bad response');
@@ -318,8 +334,16 @@ async function placeFromCoords(lat, lon) {
         if (!name) throw new Error('no name');
         return data.countryName ? `${name}, ${data.countryName}` : name;
     } catch {
-        return `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+        return '';
     }
+}
+
+// Coordinates on their own are not a place name. If both lookups fail the
+// coordinates are shown as they are, rather than a label that names nothing.
+async function placeFromCoords(lat, lon) {
+    return await nominatimPlace(lat, lon)
+        || await bigDataCloudPlace(lat, lon)
+        || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
 }
 
 async function showDeviceLocation(reportError) {
