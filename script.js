@@ -296,6 +296,45 @@ async function getCoordinates(place) {
     return data.results[0];
 }
 
+function getPosition() {
+    return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) { reject(new Error('unsupported')); return; }
+        navigator.geolocation.getCurrentPosition(
+            (pos) => resolve(pos.coords),
+            (err) => reject(err),
+            { enableHighAccuracy: false, timeout: 3500, maximumAge: 300000 }
+        );
+    });
+}
+
+// Coordinates on their own are not a place name. If the lookup fails the
+// coordinates are shown as they are, rather than a label that names nothing.
+async function placeFromCoords(lat, lon) {
+    try {
+        const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+        if (!res.ok) throw new Error('bad response');
+        const data = await res.json();
+        const name = data.city || data.locality || data.principalSubdivision;
+        if (!name) throw new Error('no name');
+        return data.countryName ? `${name}, ${data.countryName}` : name;
+    } catch {
+        return `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+    }
+}
+
+async function showDeviceLocation(reportError) {
+    let coords;
+    try {
+        coords = await getPosition();
+    } catch {
+        if (reportError) showError('Location access was blocked \u2014 allow it in your browser, or search a city instead.');
+        return false;
+    }
+    const name = await placeFromCoords(coords.latitude, coords.longitude);
+    await loadWeather(coords.latitude, coords.longitude, name);
+    return true;
+}
+
 async function loadWeather(lat, lon, placeName) {
     dashboard.classList.remove('is-visible');
     dashboard.style.display = 'none';
@@ -315,7 +354,7 @@ async function loadWeather(lat, lon, placeName) {
         lastData = data;
         lastPlaceName = placeName;
         localStorage.setItem('weather-last-place', JSON.stringify({ lat, lon, name: placeName }));
-        if (placeName !== 'Your location') rememberPlace({ lat, lon, name: placeName });
+        rememberPlace({ lat, lon, name: placeName });
 
         renderCurrent(data, placeName);
         renderChart(data.hourly, hourStart(data));
@@ -547,11 +586,8 @@ cityInput.addEventListener('keydown', (e) => {
 });
 
 locationBtn.addEventListener('click', () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-        (pos) => loadWeather(pos.coords.latitude, pos.coords.longitude, 'Your location'),
-        () => showError(`Location access was blocked — allow it in your browser, or search a city instead.`)
-    );
+    locationBtn.disabled = true;
+    showDeviceLocation(true).finally(() => { locationBtn.disabled = false; });
 });
 
 setUnitButtons();
@@ -567,10 +603,18 @@ function showError(message) {
     alertText.textContent = message;
 }
 
-if (savedPlace && typeof savedPlace.lat === 'number' && typeof savedPlace.lon === 'number') {
-    loadWeather(savedPlace.lat, savedPlace.lon, savedPlace.name);
-} else {
+function loadSavedPlace() {
+    if (savedPlace && typeof savedPlace.lat === 'number' && typeof savedPlace.lon === 'number') {
+        loadWeather(savedPlace.lat, savedPlace.lon, savedPlace.name);
+        return;
+    }
     getCoordinates('Cairo')
-        .then((loc) => loadWeather(loc.latitude, loc.longitude, loc.name))
+        .then((loc) => loadWeather(loc.latitude, loc.longitude, `${loc.name}, ${loc.country}`))
         .catch(() => showError(`Couldn't load the forecast — the weather service may be unreachable. Try again in a moment.`));
 }
+
+// The device location is what the card should show on load. A refused or
+// ignored permission just falls back to the saved or default city.
+showDeviceLocation(false).then((shown) => {
+    if (!shown) loadSavedPlace();
+});
