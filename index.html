@@ -15,12 +15,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
-    <!-- Animated sky layer: script.js paints this every frame based on
-         the real weather code + day/night flag. The veil sits above it
-         to keep the glass panels legible over busy skies. -->
+    <!-- painted by script.js; the veil keeps the glass panels readable -->
     <canvas id="sky-canvas"></canvas>
     <div class="sky-veil"></div>
 
@@ -34,7 +32,7 @@
             <div class="searchbar">
                 <input type="text" id="city-input" placeholder="Search a city…" autocomplete="off">
                 <button class="btn" id="search-btn">Search</button>
-                <button class="btn icon-only" id="location-btn" title="Use my location">
+                <button class="btn icon-only" id="location-btn" type="button" title="Use my location" aria-label="Use my location">
                     <i class="fas fa-location-crosshairs"></i>
                 </button>
             </div>
@@ -137,6 +135,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=5"></script>
+    <script src="script.js?v=6"></script>
 </body>
 </html>
