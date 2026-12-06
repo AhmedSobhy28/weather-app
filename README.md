@@ -21,7 +21,7 @@ A small weather dashboard in plain HTML, CSS and JavaScript. Search a city or us
 
 ## Data and privacy
 
-Forecast and city search come from the free [Open-Meteo](https://open-meteo.com/) APIs. The coordinates your browser reports are turned into a place name by [BigDataCloud](https://www.bigdatacloud.net/)'s reverse geocoder. No API key is needed and the project has no backend. The page loads Chart.js, Font Awesome and Google Fonts from their CDNs.
+Forecast and city search come from the free [Open-Meteo](https://open-meteo.com/) APIs. The coordinates your browser reports are turned into a place name by OpenStreetMap's [Nominatim](https://nominatim.org/), with [BigDataCloud](https://www.bigdatacloud.net/)'s reverse geocoder as a second try. No API key is needed and the project has no backend. The page loads Chart.js, Font Awesome and Google Fonts from their CDNs.
 
 ## Run it locally
 
