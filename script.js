@@ -47,7 +47,7 @@ const weatherCodes = {
     96: { desc: 'Thunderstorm, hail',   icon: 'fa-bolt',                sky: 'storm' },
     99: { desc: 'Severe thunderstorm, hail', icon: 'fa-bolt',           sky: 'storm' },
 };
-// Night versions of the icons for clear and partly cloudy skies
+// night icons for clear and partly cloudy skies
 const nightIcons = { 'fa-sun': 'fa-moon', 'fa-cloud-sun': 'fa-cloud-moon', 'fa-cloud-sun-rain': 'fa-cloud-moon-rain' };
 const iconFor = (info, isDay) => (isDay === 0 ? (nightIcons[info.icon] || info.icon) : info.icon);
 const getWeatherInfo = (code) => weatherCodes[code] || { desc: 'Unknown', icon: 'fa-question', sky: 'cloudy' };
@@ -70,17 +70,13 @@ function formatClock(isoString) {
     return new Date(isoString).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
-// ==================================================================
-// Sky engine — canvas particle layer, driven by real weather + time
-// ==================================================================
-
 const skyCanvas = document.getElementById('sky-canvas');
 const ctx2d = skyCanvas.getContext('2d');
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let W = 0, H = 0, DPR = 1;
 let particles = [];
-let currentMood = 'clear-day';
+let currentMood = '';
 let rafId = null;
 let lastFlash = 0;
 
@@ -135,7 +131,7 @@ function buildParticles(fullMood) {
     }
 
     if (night && mood !== 'rain') {
-        // subtle stars behind the clouds (rain stays overcast)
+        // stars behind the clouds, but not in rain
         for (let i = 0; i < Math.floor(55 * density); i++) {
             particles.unshift({ type: 'star', x: rand(0, W), y: rand(0, H * 0.55), r: rand(0.5, 1.4), twinkle: rand(0, Math.PI * 2), alpha: rand(0.25, 0.7) });
         }
@@ -220,7 +216,7 @@ function drawFrame(t) {
         }
     }
 
-    // sun glow for clear days
+    // sun glow
     if (currentMood === 'clear-day') {
         const cx = W * 0.82, cy = H * 0.16;
         const g = ctx2d.createRadialGradient(cx, cy, 0, cx, cy, 220);
@@ -232,7 +228,7 @@ function drawFrame(t) {
         ctx2d.fill();
     }
 
-    // occasional lightning flash during storms
+    // lightning every few seconds in storms
     if (currentMood === 'storm' && t - lastFlash > rand(2500, 6000)) {
         lastFlash = t;
         flashLightning();
@@ -255,7 +251,7 @@ function flashLightning() {
 function setSkyMood(code, isDay) {
     const info = getWeatherInfo(code);
     let mood = info.sky === 'clear' ? (isDay ? 'clear-day' : 'clear-night') : info.sky;
-    // Cloudy, fog, rain and snow get a darker night version (storm is already dark)
+    // storm is already dark, the rest get a night variant
     if (isDay === 0 && ['cloudy', 'fog', 'rain', 'snow'].includes(mood)) mood += '-night';
     if (mood === currentMood) return;
     currentMood = mood;
@@ -269,10 +265,6 @@ function setSkyMood(code, isDay) {
         rafId = requestAnimationFrame(drawFrame);
     }
 }
-
-// ==================================================================
-// Units
-// ==================================================================
 
 function setUnitButtons() {
     unitToggle.querySelectorAll('.unit-option').forEach((btn) => {
@@ -288,7 +280,7 @@ unitToggle.addEventListener('click', (e) => {
     unit = btn.dataset.unit;
     localStorage.setItem('weather-unit', unit);
     setUnitButtons();
-renderRecent();
+    renderRecent();
     if (lastData) {
         renderCurrent(lastData, lastPlaceName);
         renderChart(lastData.hourly, hourStart(lastData));
@@ -296,10 +288,6 @@ renderRecent();
         renderForecast(lastData.daily);
     }
 });
-
-// ==================================================================
-// Data fetching
-// ==================================================================
 
 async function getCoordinates(place) {
     const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1&language=en&format=json`);
@@ -338,16 +326,10 @@ async function loadWeather(lat, lon, placeName) {
         dashboard.style.display = 'block';
         requestAnimationFrame(() => dashboard.classList.add('is-visible'));
     } catch (err) {
-        loader.style.display = 'none';
-        alertContainer.style.display = 'block';
-        alertText.textContent = `Couldn't load the forecast — the weather service may be unreachable. Try again in a moment.`;
+        showError(`Couldn't load the forecast — the weather service may be unreachable. Try again in a moment.`);
         console.error(err);
     }
 }
-
-// ==================================================================
-// Rendering
-// ==================================================================
 
 function renderCurrent(data, placeName) {
     const current = data.current;
@@ -514,10 +496,6 @@ function renderChart(hourly, start = 0) {
     });
 }
 
-// ==================================================================
-// Recent places (kept only in this browser)
-// ==================================================================
-
 const RECENT_KEY = 'weather-recent-places';
 
 function readRecent() {
@@ -550,10 +528,6 @@ function renderRecent() {
     });
 }
 
-// ==================================================================
-// Interactions
-// ==================================================================
-
 searchBtn.addEventListener('click', async () => {
     const place = cityInput.value.trim();
     if (!place) return;
@@ -562,8 +536,7 @@ searchBtn.addEventListener('click', async () => {
         const loc = await getCoordinates(place);
         await loadWeather(loc.latitude, loc.longitude, `${loc.name}, ${loc.country}`);
     } catch {
-        alertContainer.style.display = 'block';
-        alertText.textContent = `Couldn't find that place — check the spelling and try again.`;
+        showError(`Couldn't find that place — check the spelling and try again.`);
     } finally {
         searchBtn.disabled = false;
     }
@@ -577,16 +550,9 @@ locationBtn.addEventListener('click', () => {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
         (pos) => loadWeather(pos.coords.latitude, pos.coords.longitude, 'Your location'),
-        () => {
-            alertContainer.style.display = 'block';
-            alertText.textContent = `Location access was blocked — allow it in your browser, or search a city instead.`;
-        }
+        () => showError(`Location access was blocked — allow it in your browser, or search a city instead.`)
     );
 });
-
-// ==================================================================
-// Startup
-// ==================================================================
 
 setUnitButtons();
 
@@ -595,8 +561,16 @@ const savedPlace = (() => {
     catch { return null; }
 })();
 
+function showError(message) {
+    loader.style.display = 'none';
+    alertContainer.style.display = 'block';
+    alertText.textContent = message;
+}
+
 if (savedPlace && typeof savedPlace.lat === 'number' && typeof savedPlace.lon === 'number') {
     loadWeather(savedPlace.lat, savedPlace.lon, savedPlace.name);
 } else {
-    getCoordinates('Cairo').then((loc) => loadWeather(loc.latitude, loc.longitude, loc.name));
+    getCoordinates('Cairo')
+        .then((loc) => loadWeather(loc.latitude, loc.longitude, loc.name))
+        .catch(() => showError(`Couldn't load the forecast — the weather service may be unreachable. Try again in a moment.`));
 }
