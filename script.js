@@ -607,7 +607,9 @@ function readRecent() {
 }
 
 function rememberPlace(place) {
-    const list = readRecent().filter((p) => p.name !== place.name);
+    // an older label for the same place would sit next to the new one
+    const key = labelKey(String(place.name).split(',')[0]);
+    const list = readRecent().filter((p) => labelKey(String(p.name).split(',')[0]) !== key);
     list.unshift(place);
     localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 5)));
     renderRecent();
