@@ -307,9 +307,27 @@ function getPosition() {
     });
 }
 
+// The card names a place the way a person would: the village or markaz, the
+// governorate, then the country, with repeats dropped so a city that is its
+// own governorate does not read twice.
+const labelKey = (part) => String(part).toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(governorate|province|region|district|markaz|city|municipality)\b/g, '')
+    .replace(/^(al|el|the)\s+/, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+function placeLabel(...parts) {
+    const kept = [];
+    parts.filter(Boolean).forEach((part) => {
+        const key = labelKey(part);
+        if (key && !kept.some((seen) => labelKey(seen) === key)) kept.push(part);
+    });
+    return kept.join(', ');
+}
+
 // Open-Meteo has no reverse lookup. Nominatim answers with the village itself
-// where one exists, which the nearest-town services miss; BigDataCloud is the
-// second try because it answers when Nominatim is rate limited.
+// where one exists, which the nearest-town services miss.
 async function nominatimPlace(lat, lon) {
     try {
         const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1&accept-language=en`);
@@ -317,9 +335,24 @@ async function nominatimPlace(lat, lon) {
         const data = await res.json();
         const a = data.address || {};
         // the village before the district town, but a city before its neighbourhood
-        const name = a.village || a.hamlet || a.town || a.city || a.suburb || a.neighbourhood || a.municipality;
-        if (!name) throw new Error('no name');
-        return a.country ? `${name}, ${a.country}` : name;
+        const place = a.village || a.hamlet || a.town || a.city || a.suburb || a.neighbourhood || a.county || a.municipality;
+        if (!place) throw new Error('no name');
+        return { place, state: a.state || a.county || '', country: a.country || '' };
+    } catch {
+        return null;
+    }
+}
+
+// Nominatim's English name for a governorate can be a literal translation
+// (Beheira comes back as "Lake"), so the governorate is taken from the
+// Open-Meteo gazetteer entry for the same place when there is one.
+async function governorateName(place, lat, lon) {
+    try {
+        const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=5&language=en&format=json`);
+        const data = await res.json();
+        const hit = (data.results || []).find((r) => r.admin1
+            && Math.abs(r.latitude - lat) < 0.6 && Math.abs(r.longitude - lon) < 0.6);
+        return hit ? hit.admin1 : '';
     } catch {
         return '';
     }
@@ -330,20 +363,25 @@ async function bigDataCloudPlace(lat, lon) {
         const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
         if (!res.ok) throw new Error('bad response');
         const data = await res.json();
-        const name = data.city || data.locality || data.principalSubdivision;
-        if (!name) throw new Error('no name');
-        return data.countryName ? `${name}, ${data.countryName}` : name;
+        const place = data.city || data.locality || data.principalSubdivision;
+        if (!place) throw new Error('no name');
+        return { place, state: data.principalSubdivision || '', country: data.countryName || '' };
     } catch {
-        return '';
+        return null;
     }
 }
 
 // Coordinates on their own are not a place name. If both lookups fail the
 // coordinates are shown as they are, rather than a label that names nothing.
 async function placeFromCoords(lat, lon) {
-    return await nominatimPlace(lat, lon)
-        || await bigDataCloudPlace(lat, lon)
-        || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+    const osm = await nominatimPlace(lat, lon);
+    if (osm) {
+        const governorate = await governorateName(osm.place, lat, lon) || osm.state;
+        return placeLabel(osm.place, governorate, osm.country);
+    }
+    const other = await bigDataCloudPlace(lat, lon);
+    if (other) return placeLabel(other.place, other.state, other.country);
+    return `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
 }
 
 async function showDeviceLocation(reportError) {
@@ -597,7 +635,7 @@ searchBtn.addEventListener('click', async () => {
     searchBtn.disabled = true;
     try {
         const loc = await getCoordinates(place);
-        await loadWeather(loc.latitude, loc.longitude, `${loc.name}, ${loc.country}`);
+        await loadWeather(loc.latitude, loc.longitude, placeLabel(loc.name, loc.admin1, loc.country));
     } catch {
         showError(`Couldn't find that place — check the spelling and try again.`);
     } finally {
@@ -633,7 +671,7 @@ function loadSavedPlace() {
         return;
     }
     getCoordinates('Cairo')
-        .then((loc) => loadWeather(loc.latitude, loc.longitude, `${loc.name}, ${loc.country}`))
+        .then((loc) => loadWeather(loc.latitude, loc.longitude, placeLabel(loc.name, loc.admin1, loc.country)))
         .catch(() => showError(`Couldn't load the forecast — the weather service may be unreachable. Try again in a moment.`));
 }
 
