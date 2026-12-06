@@ -10,7 +10,7 @@ A small weather dashboard in plain HTML, CSS and JavaScript. Search a city or us
 
 ## What it does
 
-- City search and "use my location" (the browser asks for permission).
+- City search and "use my location" (the browser asks for permission). The card names the place your coordinates fall in, and that name drives the forecast.
 - Current temperature, feels-like, humidity, wind, pressure, UV index, chance of rain today, sunrise and sunset.
 - Hour by hour strip for the next 24 hours (icon, temperature and chance of rain per hour), scrollable sideways on phones.
 - 24-hour chart of temperature and humidity (Chart.js), starting from the current hour of the searched place.
@@ -21,7 +21,7 @@ A small weather dashboard in plain HTML, CSS and JavaScript. Search a city or us
 
 ## Data and privacy
 
-All data comes from the free [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs. No API key is needed and the project has no backend. The page loads Chart.js, Font Awesome and Google Fonts from their CDNs.
+Forecast and city search come from the free [Open-Meteo](https://open-meteo.com/) APIs. The coordinates your browser reports are turned into a place name by [BigDataCloud](https://www.bigdatacloud.net/)'s reverse geocoder. No API key is needed and the project has no backend. The page loads Chart.js, Font Awesome and Google Fonts from their CDNs.
 
 ## Run it locally
 
