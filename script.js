@@ -276,7 +276,9 @@ function setSkyMood(code, isDay) {
 
 function setUnitButtons() {
     unitToggle.querySelectorAll('.unit-option').forEach((btn) => {
-        btn.classList.toggle('is-active', btn.dataset.unit === unit);
+        const active = btn.dataset.unit === unit;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
 }
 
@@ -372,11 +374,22 @@ function renderCurrent(data, placeName) {
     document.getElementById('current-sunrise').textContent = formatClock(daily.sunrise ? daily.sunrise[0] : null);
     document.getElementById('current-sunset').textContent = formatClock(daily.sunset ? daily.sunset[0] : null);
 
-    const severe = current.wind_speed_10m > 40 || current.temperature_2m > 45 || current.weather_code === 95;
+    const severe = current.wind_speed_10m > 40 || current.temperature_2m > 45 || [95, 96, 99].includes(current.weather_code);
     if (severe) {
         alertContainer.style.display = 'block';
         alertText.textContent = `Severe weather right now — wind ${kmhToDisplay(current.wind_speed_10m)}, ${cToDisplay(current.temperature_2m)}°.`;
+    } else {
+        alertContainer.style.display = 'none';
+        alertText.textContent = '';
     }
+}
+
+// Open-Meteo sends plain local dates ("2026-12-07") for the searched place.
+// new Date("2026-12-07") reads that as UTC midnight, which is still the day
+// before in the Americas, so the weekday label would be wrong there.
+function localDate(isoDate) {
+    const [y, m, d] = String(isoDate).split('-').map(Number);
+    return new Date(y, m - 1, d);
 }
 
 function renderForecast(daily) {
@@ -384,7 +397,7 @@ function renderForecast(daily) {
     grid.innerHTML = '';
 
     for (let i = 1; i <= 7; i++) {
-        const date = new Date(daily.time[i]);
+        const date = localDate(daily.time[i]);
         const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
         const info = getWeatherInfo(daily.weather_code[i]);
         const hi = cToDisplay(daily.temperature_2m_max[i]);
@@ -556,7 +569,7 @@ searchBtn.addEventListener('click', async () => {
     }
 });
 
-cityInput.addEventListener('keypress', (e) => {
+cityInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') searchBtn.click();
 });
 
